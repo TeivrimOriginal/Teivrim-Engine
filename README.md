@@ -1,4 +1,4 @@
-# Teivrim Engine
+﻿# Teivrim Engine
 
 A cross-platform game engine written from scratch in C++17 with a dual OpenGL / Vulkan rendering backend.
 
@@ -120,7 +120,7 @@ binaries:
    `src/Core/Render/Win32/stb_truetype_impl.cpp`, none of which were ever in the
    repository, so `cmake ..` stopped with "Cannot find source file" before
    compiling anything.
-2. **All 14 translation units pass a syntax-only compile.** Vulkan headers are
+2. **All 16 translation units pass a syntax-only compile.** Vulkan headers are
    fetched at a pinned tag because they are not vendored either.
 
 The project targets MSVC and the check runs MinGW-w64 g++, so it is a real check

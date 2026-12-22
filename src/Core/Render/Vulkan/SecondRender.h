@@ -82,6 +82,13 @@ public:
     void RenderContour(ObjectID objectId, float thickness = 3.0f, 
                        float r = 1.0f, float g = 0.5f, float b = 0.0f);
     void SetContourEnabled(bool enabled);
+    bool IsContourEnabled() const { return contourEnabled; }
+    
+    // Реально хранят параметры контура (используются в PostRender/UI)
+    void SetContourColor(float r, float g, float b) { contourColor[0] = r; contourColor[1] = g; contourColor[2] = b; }
+    void GetContourColor(float& r, float& g, float& b) const { r = contourColor[0]; g = contourColor[1]; b = contourColor[2]; }
+    void SetContourThickness(float thickness) { contourThickness = thickness; }
+    float GetContourThickness() const { return contourThickness; }
     
     void DrawGrid(int cellSize = 50, int gridSize = 20);
     

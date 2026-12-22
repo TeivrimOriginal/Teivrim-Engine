@@ -2356,7 +2356,7 @@ void Vulkan::beginFrame() {
     
     // ========== ОСНОВНОЙ PASS ==========
     VkClearValue clearValuesMain[2];
-    clearValuesMain[0].color = {{0.1f, 0.1f, 0.2f, 1.0f}};
+    clearValuesMain[0].color = {{backgroundColor[0], backgroundColor[1], backgroundColor[2], 1.0f}};
     clearValuesMain[1].depthStencil = {1.0f, 0};
     
     VkRenderPassBeginInfo rp{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};

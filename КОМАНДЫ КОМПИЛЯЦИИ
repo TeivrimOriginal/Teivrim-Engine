@@ -1,1 +1,10 @@
-g++ -std=c++17 -g -DVK_USE_PLATFORM_WIN32_KHR -D_CRT_SECURE_NO_WARNINGS -I"include" -I"C:\VulkanSDK\1.4.341.1\Include" -L"lib" -L"C:\VulkanSDK\1.4.341.1\Lib" -o src/Poligon/main.exe src/main.cpp src/Interface/Panels.cpp src/Interface/ObjectUI.cpp src/Interface/InterfaceManager.cpp src/Control/Input.cpp src/Control/camera.cpp src/Application/application.cpp src/Application/WindowAPIsupport/Win32/InitialWin32.cpp src/Core/core.cpp src/Core/Render/Win32/RenderUI.cpp src/Core/Render/Parser/parser.cpp src/Core/Render/Win32/GraphicsApiSupport/RenderUI_OpenGL.cpp src/Core/Vulkan.cpp src/Core/Render/Win32/rendererw.cpp src\Core\Render\Win32\stb_truetype_impl.cpp src/Core/SecondComplexity/Project/ProjectManager.cpp src/Core/SecondComplexity/Scene/SceneManager.cpp src/Core/SecondRender.cpp -lassimp -lglfw3 -lglew32 -lopengl32 -lvulkan-1 -lgdi32 -lws2_32 -lcomdlg32 -lole32 -luuid
+﻿# Build instructions
+
+Moved to the project README. See the Building section.
+
+This file is kept only to preserve the original path; contents are deprecated.
+The dependency figures below are preserved as an example of the original
+hand-rolled build but are NOT the current build recipe.
+
+The current way to build is via CMakeLists.txt (see README.md -> Building),
+then link the DLLs/libs from the lib/ directory (see .gitignore).

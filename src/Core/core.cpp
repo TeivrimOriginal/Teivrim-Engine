@@ -374,6 +374,7 @@ void Core::GameLoop() {
     g_uiManager = new InterfaceManager(this, currentAPI);
     g_uiManager->setWindow(win32Window);
     g_uiManager->setCore(this);
+    PublicAPI::SetApplication(win32Window, g_uiManager);
     
     IconManager::Instance().SetIconDirectory("System\\Data\\Interface");
     IconManager::Instance().SetRenderer(&g_uiManager->getRenderer());

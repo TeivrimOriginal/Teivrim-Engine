@@ -119,6 +119,19 @@ public:
     }
     bool isGridEnabled() const { return gridEnabled; }
     float getGridSpacing() const { return gridSpacing; }
+
+    // Цвет фона (clear value) и параметры контура.
+    void setBackgroundColor(float r, float g, float b) {
+        backgroundColor[0] = r; backgroundColor[1] = g; backgroundColor[2] = b;
+    }
+    glm::vec3 getBackgroundColor() const { return glm::vec3(backgroundColor[0], backgroundColor[1], backgroundColor[2]); }
+
+    void setContourColor(float r, float g, float b) {
+        contourColor[0] = r; contourColor[1] = g; contourColor[2] = b;
+    }
+    void setContourThickness(float thickness) { contourThickness = thickness; }
+    float getContourThickness() const { return contourThickness; }
+    glm::vec3 getContourColor() const { return glm::vec3(contourColor[0], contourColor[1], contourColor[2]); }
     
     // Геттеры для PostRender
     VkImage GetIDImage() const { return m_idImage; }
@@ -284,6 +297,11 @@ private:
     bool needGridUpdate = true;
     float gridLineColor[3] = {0.4f, 0.4f, 0.45f};
     float gridCenterLineColor[3] = {0.8f, 0.8f, 1.0f};
+
+    // Цвет фона (clear value) и параметры контура
+    float backgroundColor[3] = {0.1f, 0.1f, 0.2f};
+    float contourColor[3] = {1.0f, 0.5f, 0.0f};
+    float contourThickness = 3.0f;
     
     // ID буфер
     int m_idBufferWidth = 0;

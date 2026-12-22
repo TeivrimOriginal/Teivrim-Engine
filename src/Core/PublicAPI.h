@@ -122,6 +122,10 @@ public:
     static void SetLogLevel(int level);
 };
 
+// Forward declarations for the runtime handles PublicAPI binds to.
+class InitialWin32;
+class InterfaceManager;
+
 // ============================================
 // ГЛАВНЫЙ API - ТОЧКА ВХОДА
 // ============================================
@@ -131,6 +135,10 @@ public:
     static bool Initialize();
     static void Shutdown();
     static bool IsInitialized() { return s_initialized; }
+
+    // Bind the live application handles so the facade talks to the real engine
+    // instead of returning constants. Safe to call again if the window is recreated.
+    static void SetApplication(InitialWin32* window, InterfaceManager* uiManager);
     
     // Доступ к разделам API
     static WindowAPI& Window() { return s_window; }

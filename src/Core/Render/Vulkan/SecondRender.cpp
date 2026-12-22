@@ -357,7 +357,7 @@ void SecondRender::RebuildTestQuadsIfNeeded() {
 }
 
 void SecondRender::SetContourEnabled(bool enabled) {
-    // Устаревший метод - контуры теперь через PostRender
-    // Оставлен для обратной совместимости
-    std::cout << "[SecondRender] SetContourEnabled(" << enabled << ") - Deprecated, use PostRender instead" << std::endl;
+    // Реально храним флаг; самоотрисовка контуров — через PostRender (GetPostRender)
+    contourEnabled = enabled;
+    std::cout << "[SecondRender] SetContourEnabled(" << enabled << ")" << std::endl;
 }

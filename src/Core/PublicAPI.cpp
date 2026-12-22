@@ -1,6 +1,12 @@
+﻿#include <windows.h>
 #include "PublicAPI.h"
+#include "core.h"
 #include "SecondComplexity/Scene/SceneManager.h"
-#include "SecondRender.h"
+#include "Render/AbstractRender.h"
+#include "Render/Vulkan/SecondRender.h"
+#include "../Application/WindowAPIsupport/Win32/InitialWin32.h"
+#include "../Interface/InterfaceManager.h"
+#include "../Control/Input.h"
 #include <iostream>
 
 // Static members
@@ -13,6 +19,15 @@ ModelAPI PublicAPI::s_model;
 RenderAPIUtils PublicAPI::s_render;
 InputAPI PublicAPI::s_input;
 DebugAPI PublicAPI::s_debug;
+
+// Live handles bound by SetApplication().
+static InitialWin32* g_window = nullptr;
+static InterfaceManager* g_uiManager = nullptr;
+
+void PublicAPI::SetApplication(InitialWin32* window, InterfaceManager* uiManager) {
+    g_window = window;
+    g_uiManager = uiManager;
+}
 
 // ============================================
 // WindowAPI Implementation
@@ -28,64 +43,90 @@ void WindowAPI::Shutdown() {
 }
 
 void WindowAPI::SetTitle(const std::string& title) {
+    if (g_window && g_window->getHWND()) {
+        SetWindowTextA(g_window->getHWND(), title.c_str());
+    }
     std::cout << "[WindowAPI] SetTitle: " << title << std::endl;
 }
 
-int WindowAPI::GetWidth() { return 1280; }
-int WindowAPI::GetHeight() { return 720; }
-bool WindowAPI::IsRunning() { return true; }
+int WindowAPI::GetWidth() {
+    if (g_window) return g_window->getClientWidth();
+    return 1280;
+}
+
+int WindowAPI::GetHeight() {
+    if (g_window) return g_window->getClientHeight();
+    return 720;
+}
+
+bool WindowAPI::IsRunning() {
+    if (g_window) return !g_window->shouldClose();
+    return true;
+}
 
 // ============================================
 // ObjectAPI Implementation
 // ============================================
+// ObjectAPI mirrors SceneManager's primary (ObjectScene) system.
 
 ObjectAPI::ObjectID ObjectAPI::CreateObject(const std::string& name) {
     auto& sm = SceneManager::Instance();
-    return sm.CreateObject(name);
+    return (ObjectID)sm.CreateObjectScene(name);
 }
 
 void ObjectAPI::DestroyObject(ObjectID id) {
     auto& sm = SceneManager::Instance();
-    sm.DestroyObject(id);
+    sm.DestroyObjectScene((int)id);
 }
 
 void ObjectAPI::SetPosition(ObjectID id, float x, float y, float z) {
     auto& sm = SceneManager::Instance();
-    sm.SetPosition(id, glm::vec3(x, y, z));
+    if (sm.GetObjectScene((int)id)) {
+        sm.SetPositionScene((int)id, x, y, z);
+    } else {
+        sm.SetPosition(id, glm::vec3(x, y, z));
+    }
 }
 
 void ObjectAPI::SetRotation(ObjectID id, float pitch, float yaw, float roll) {
     auto& sm = SceneManager::Instance();
-    glm::quat rot = glm::quat(glm::vec3(glm::radians(pitch), glm::radians(yaw), glm::radians(roll)));
-    sm.SetRotation(id, rot);
+    if (sm.GetObjectScene((int)id)) {
+        sm.SetRotationScene((int)id, pitch, yaw, roll);
+    } else {
+        sm.SetRotation(id, glm::quat(glm::vec3(glm::radians(pitch), glm::radians(yaw), glm::radians(roll))));
+    }
 }
 
 void ObjectAPI::SetScale(ObjectID id, float x, float y, float z) {
     auto& sm = SceneManager::Instance();
-    sm.SetScale(id, glm::vec3(x, y, z));
+    if (sm.GetObjectScene((int)id)) {
+        sm.SetScaleScene((int)id, x, y, z);
+    } else {
+        sm.SetScale(id, glm::vec3(x, y, z));
+    }
 }
 
 void ObjectAPI::GetPosition(ObjectID id, float& x, float& y, float& z) {
     auto& sm = SceneManager::Instance();
-    glm::vec3 pos = sm.GetWorldPosition(id);
+    glm::vec3 pos = sm.GetWorldPositionScene((int)id);
     x = pos.x; y = pos.y; z = pos.z;
 }
 
 void ObjectAPI::SelectObject(ObjectID id) {
     auto& sm = SceneManager::Instance();
-    sm.SelectObject(id);
+    sm.SelectObjectScene((int)id);
 }
 
 ObjectAPI::ObjectID ObjectAPI::GetSelectedObject() {
     auto& sm = SceneManager::Instance();
-    return sm.GetSelectedObjectID();
+    return (ObjectID)sm.GetSelectedObjectScene();
 }
 
 std::vector<ObjectAPI::ObjectID> ObjectAPI::GetAllObjects() {
     std::vector<ObjectID> result;
     auto& sm = SceneManager::Instance();
-    for (auto obj : sm.GetAllObjects()) {
-        result.push_back(obj->id);
+    for (const auto& obj : sm.GetAllObjectsScene()) {
+        result.push_back((ObjectID)obj.id);
     }
     return result;
 }
@@ -95,11 +136,14 @@ std::vector<ObjectAPI::ObjectID> ObjectAPI::GetAllObjects() {
 // ============================================
 
 void CameraAPI::SetPosition(float x, float y, float z) {
-    std::cout << "[CameraAPI] SetPosition: " << x << ", " << y << ", " << z << std::endl;
+    auto& sm = SceneManager::Instance();
+    sm.SetCameraPosition(glm::vec3(x, y, z));
 }
 
 void CameraAPI::GetPosition(float& x, float& y, float& z) {
-    x = 0; y = 5; z = 15;
+    auto& sm = SceneManager::Instance();
+    glm::vec3 pos = sm.GetCameraPosition();
+    x = pos.x; y = pos.y; z = pos.z;
 }
 
 void CameraAPI::SetTarget(float x, float y, float z) {
@@ -120,7 +164,7 @@ void CameraAPI::SetFOV(float fov) {
 
 float CameraAPI::GetFOV() {
     auto& sm = SceneManager::Instance();
-    return sm.GetMainCamera() ? sm.GetMainCamera()->fov : 60.0f;
+    return sm.GetCameraFov();
 }
 
 void CameraAPI::Reset() {
@@ -128,31 +172,53 @@ void CameraAPI::Reset() {
     sm.ResetCamera();
 }
 
-void CameraAPI::MoveForward(float delta) {}
-void CameraAPI::MoveRight(float delta) {}
-void CameraAPI::MoveUp(float delta) {}
+void CameraAPI::MoveForward(float delta) {
+    auto& sm = SceneManager::Instance();
+    glm::vec3 dir = glm::normalize(sm.GetCameraTarget() - sm.GetCameraPosition());
+    sm.SetCameraPosition(sm.GetCameraPosition() + dir * delta);
+}
+
+void CameraAPI::MoveRight(float delta) {
+    auto& sm = SceneManager::Instance();
+    glm::vec3 forward = glm::normalize(sm.GetCameraTarget() - sm.GetCameraPosition());
+    glm::vec3 right = glm::normalize(glm::cross(forward, glm::vec3(0.0f, 1.0f, 0.0f)));
+    sm.SetCameraPosition(sm.GetCameraPosition() + right * delta);
+}
+
+void CameraAPI::MoveUp(float delta) {
+    auto& sm = SceneManager::Instance();
+    sm.SetCameraPosition(sm.GetCameraPosition() + glm::vec3(0.0f, 1.0f, 0.0f) * delta);
+}
 
 // ============================================
 // GridAPI Implementation
 // ============================================
 
 void GridAPI::SetEnabled(bool enabled) {
+    AbstractRender::Instance().SetGridEnabled(enabled);
     std::cout << "[GridAPI] SetEnabled: " << enabled << std::endl;
 }
 
-bool GridAPI::IsEnabled() { return true; }
+bool GridAPI::IsEnabled() {
+    return AbstractRender::Instance().IsGridEnabled();
+}
 
 void GridAPI::SetSpacing(float spacing) {
+    AbstractRender::Instance().SetGridSpacing(spacing);
     std::cout << "[GridAPI] SetSpacing: " << spacing << std::endl;
 }
 
-float GridAPI::GetSpacing() { return 20.0f; }
+float GridAPI::GetSpacing() {
+    return AbstractRender::Instance().GetGridSpacing();
+}
 
 void GridAPI::SetColor(float r, float g, float b) {
+    AbstractRender::Instance().SetGridLineColor(r, g, b);
     std::cout << "[GridAPI] SetColor: " << r << ", " << g << ", " << b << std::endl;
 }
 
 void GridAPI::SetAxisColor(float r, float g, float b) {
+    AbstractRender::Instance().SetGridCenterLineColor(r, g, b);
     std::cout << "[GridAPI] SetAxisColor: " << r << ", " << g << ", " << b << std::endl;
 }
 
@@ -161,19 +227,42 @@ void GridAPI::SetAxisColor(float r, float g, float b) {
 // ============================================
 
 bool ModelAPI::LoadModel(const std::string& path) {
-    std::cout << "[ModelAPI] LoadModel: " << path << std::endl;
-    return true;
+    if (!g_uiManager) {
+        std::cout << "[ModelAPI] LoadModel: no Core bound (SetApplication not called)" << std::endl;
+        return false;
+    }
+    Core* core = g_uiManager->getCore();
+    if (!core) {
+        std::cout << "[ModelAPI] LoadModel: UIManager has no Core" << std::endl;
+        return false;
+    }
+    return core->loadModelFromPath(path);
 }
 
 void ModelAPI::UnloadModel(const std::string& name) {
+    AbstractRender::Instance().RemoveModel(name);
     std::cout << "[ModelAPI] UnloadModel: " << name << std::endl;
 }
 
 void ModelAPI::SetModelTransform(const std::string& name, float x, float y, float z, float scale) {
+    auto& sm = SceneManager::Instance();
+    for (auto& obj : sm.GetAllObjectsScene()) {
+        if (obj.name == name) {
+            obj.setPosition(glm::vec3(x, y, z));
+            obj.setScale(glm::vec3(scale));
+            break;
+        }
+    }
     std::cout << "[ModelAPI] SetModelTransform: " << name << " pos(" << x << "," << y << "," << z << ") scale(" << scale << ")" << std::endl;
 }
 
-bool ModelAPI::IsModelLoaded(const std::string& name) { return false; }
+bool ModelAPI::IsModelLoaded(const std::string& name) {
+    auto& sm = SceneManager::Instance();
+    for (const auto& obj : sm.GetAllObjectsScene()) {
+        if (obj.name == name) return obj.isLoaded;
+    }
+    return false;
+}
 
 // ============================================
 // RenderAPIUtils Implementation
@@ -185,14 +274,17 @@ void RenderAPIUtils::SetContourEnabled(bool enabled) {
 }
 
 void RenderAPIUtils::SetContourColor(float r, float g, float b) {
+    AbstractRender::Instance().SetContourColor(r, g, b);
     std::cout << "[RenderAPI] SetContourColor: " << r << ", " << g << ", " << b << std::endl;
 }
 
 void RenderAPIUtils::SetContourThickness(float thickness) {
+    AbstractRender::Instance().SetContourThickness(thickness);
     std::cout << "[RenderAPI] SetContourThickness: " << thickness << std::endl;
 }
 
 void RenderAPIUtils::SetBackgroundColor(float r, float g, float b) {
+    AbstractRender::Instance().SetBackgroundColor(r, g, b);
     std::cout << "[RenderAPI] SetBackgroundColor: " << r << ", " << g << ", " << b << std::endl;
 }
 
@@ -200,11 +292,35 @@ void RenderAPIUtils::SetBackgroundColor(float r, float g, float b) {
 // InputAPI Implementation
 // ============================================
 
-bool InputAPI::IsKeyPressed(int key) { return false; }
-bool InputAPI::IsMouseButtonPressed(int button) { return false; }
-void InputAPI::GetMousePosition(float& x, float& y) { x = 0; y = 0; }
-void InputAPI::SetMouseCapture(bool capture) { std::cout << "[InputAPI] SetMouseCapture: " << capture << std::endl; }
-bool InputAPI::IsMouseCaptured() { return false; }
+bool InputAPI::IsKeyPressed(int key) {
+    return (GetAsyncKeyState(key) & 0x8000) != 0;
+}
+
+bool InputAPI::IsMouseButtonPressed(int button) {
+    return (GetAsyncKeyState(button) & 0x8000) != 0;
+}
+
+void InputAPI::GetMousePosition(float& x, float& y) {
+    POINT p;
+    GetCursorPos(&p);
+    if (g_window && g_window->getHWND()) {
+        ScreenToClient(g_window->getHWND(), &p);
+    }
+    x = (float)p.x;
+    y = (float)p.y;
+}
+
+void InputAPI::SetMouseCapture(bool capture) {
+    if (g_window && g_window->getHWND()) {
+        SetCapture(capture ? g_window->getHWND() : nullptr);
+    }
+    std::cout << "[InputAPI] SetMouseCapture: " << capture << std::endl;
+}
+
+bool InputAPI::IsMouseCaptured() {
+    if (!g_window || !g_window->getHWND()) return false;
+    return GetCapture() == g_window->getHWND();
+}
 
 // ============================================
 // DebugAPI Implementation
@@ -255,6 +371,8 @@ bool PublicAPI::Initialize() {
 }
 
 void PublicAPI::Shutdown() {
+    g_window = nullptr;
+    g_uiManager = nullptr;
     std::cout << "[PublicAPI] Shutdown" << std::endl;
     s_initialized = false;
 }

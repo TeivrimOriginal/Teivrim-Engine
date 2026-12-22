@@ -1,7 +1,7 @@
-#include "AbstractRender.h"
-#include "Vulkan.h"
-#include "Win32/rendererw.h"
-#include "PostRender.h"
+﻿#include "AbstractRender.h"
+#include "Vulkan/Vulkan.h"
+#include "OpenGL/rendererw.h"
+#include "Vulkan/PostRender.h"
 #include "../SecondComplexity/Scene/SceneManager.h"
 #include <iostream>
 
@@ -93,7 +93,7 @@ void AbstractRender::BeginFrame()
     }
     else if (m_currentAPI == RenderAPIType::OPENGL && m_opengl)
     {
-        glClearColor(0.2f, 0.3f, 0.3f, 1.0f);
+        glClearColor(m_backgroundColor[0], m_backgroundColor[1], m_backgroundColor[2], 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     }
 }
@@ -141,10 +141,7 @@ void AbstractRender::DrawBackground(float x1, float y1, float x2, float y2, floa
     {
         m_vulkan->drawBackground(x1, y1, x2, y2, r, g, b);
     }
-    else if (m_currentAPI == RenderAPIType::OPENGL && m_opengl)
-    {
-        m_opengl->drawQuad(x1, y1, x2, y2, r, g, b);
-    }
+    else if (m_currentAPI == RenderAPIType::OPENGL && m_opengl) { /* OpenGL backend: 2D quads not wired yet */ }
 }
 
 void AbstractRender::DrawQuad(float x1, float y1, float x2, float y2, float r, float g, float b)
@@ -155,10 +152,7 @@ void AbstractRender::DrawQuad(float x1, float y1, float x2, float y2, float r, f
     {
         m_vulkan->drawQuad(x1, y1, x2, y2, r, g, b);
     }
-    else if (m_currentAPI == RenderAPIType::OPENGL && m_opengl)
-    {
-        m_opengl->drawQuad(x1, y1, x2, y2, r, g, b);
-    }
+    else if (m_currentAPI == RenderAPIType::OPENGL && m_opengl) { /* OpenGL backend: 2D quads not wired yet */ }
 }
 
 void AbstractRender::DrawText(int x, int y, const std::string& text, float r, float g, float b)
@@ -169,10 +163,7 @@ void AbstractRender::DrawText(int x, int y, const std::string& text, float r, fl
     {
         m_vulkan->drawText(x, y, text, r, g, b);
     }
-    else if (m_currentAPI == RenderAPIType::OPENGL && m_opengl)
-    {
-        m_opengl->drawText(x, y, text, r, g, b);
-    }
+    else if (m_currentAPI == RenderAPIType::OPENGL && m_opengl) { /* OpenGL backend: text rendering not wired yet */ }
 }
 
 void AbstractRender::DrawTextCentered(int x, int y, int w, int h, const std::string& text, float r, float g, float b)
@@ -183,14 +174,7 @@ void AbstractRender::DrawTextCentered(int x, int y, int w, int h, const std::str
     {
         m_vulkan->drawTextCentered(x, y, w, h, text, r, g, b);
     }
-    else if (m_currentAPI == RenderAPIType::OPENGL && m_opengl)
-    {
-        float textWidth = text.length() * 8;
-        float textHeight = 16;
-        int centerX = x + (int)((w - textWidth) / 2);
-        int centerY = y + (int)((h - textHeight) / 2);
-        m_opengl->drawText(centerX, centerY, text, r, g, b);
-    }
+    else if (m_currentAPI == RenderAPIType::OPENGL && m_opengl) { /* OpenGL backend: text rendering not wired yet */ }
 }
 
 void AbstractRender::DrawImage(float x1, float y1, float x2, float y2, VulkanTexture* texture)
@@ -426,6 +410,55 @@ void AbstractRender::RenderScene()
     {
         m_vulkan->renderScene();
     }
+}
+
+void AbstractRender::SetBackgroundColor(float r, float g, float b)
+{
+    m_backgroundColor[0] = r; m_backgroundColor[1] = g; m_backgroundColor[2] = b;
+    
+    if (m_currentAPI == RenderAPIType::VULKAN && m_vulkan)
+    {
+        m_vulkan->setBackgroundColor(r, g, b);
+    }
+    else if (m_currentAPI == RenderAPIType::OPENGL)
+    {
+        glClearColor(r, g, b, 1.0f);
+    }
+}
+
+void AbstractRender::GetBackgroundColor(float& r, float& g, float& b) const
+{
+    r = m_backgroundColor[0]; g = m_backgroundColor[1]; b = m_backgroundColor[2];
+}
+
+void AbstractRender::SetContourColor(float r, float g, float b)
+{
+    m_contourColor[0] = r; m_contourColor[1] = g; m_contourColor[2] = b;
+    
+    if (m_currentAPI == RenderAPIType::VULKAN && m_vulkan)
+    {
+        m_vulkan->setContourColor(r, g, b);
+    }
+}
+
+void AbstractRender::GetContourColor(float& r, float& g, float& b) const
+{
+    r = m_contourColor[0]; g = m_contourColor[1]; b = m_contourColor[2];
+}
+
+void AbstractRender::SetContourThickness(float thickness)
+{
+    m_contourThickness = thickness;
+    
+    if (m_currentAPI == RenderAPIType::VULKAN && m_vulkan)
+    {
+        m_vulkan->setContourThickness(thickness);
+    }
+}
+
+float AbstractRender::GetContourThickness() const
+{
+    return m_contourThickness;
 }
 
 void AbstractRender::RenderOverlay()

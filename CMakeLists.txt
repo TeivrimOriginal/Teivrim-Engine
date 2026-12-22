@@ -19,6 +19,8 @@ set(SOURCES
     src/Application/application.cpp
     src/Application/WindowAPIsupport/Win32/InitialWin32.cpp
     src/Core/core.cpp
+    src/Core/PublicAPI.cpp
+    src/Core/Render/AbstractRender.cpp
     src/Core/Render/RenderUI.cpp
     src/Core/Render/OpenGL/rendererw.cpp
     src/Core/Render/Parser/parser.cpp

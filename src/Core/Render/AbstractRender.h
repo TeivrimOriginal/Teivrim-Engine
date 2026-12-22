@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 #include <glm/glm.hpp>
+#include <windows.h>
 
 class InitialWin32;
 class InterfaceManager;
@@ -79,6 +80,14 @@ public:
     void SetGridCenterLineColor(float r, float g, float b);
     bool IsGridEnabled() const;
     float GetGridSpacing() const;
+
+    // Цвет фона и параметры контура (переключаются на Vulkan/OpenGL)
+    void SetBackgroundColor(float r, float g, float b);
+    void GetBackgroundColor(float& r, float& g, float& b) const;
+    void SetContourColor(float r, float g, float b);
+    void GetContourColor(float& r, float& g, float& b) const;
+    void SetContourThickness(float thickness);
+    float GetContourThickness() const;
     
     void* GetIDImage() const;
     void* GetIDImageView() const;
@@ -105,12 +114,17 @@ private:
     
     RenderAPIType m_currentAPI;
     bool m_initialized;
-    
+
     class Vulkan* m_vulkan;
     class RendererW* m_opengl;
     int m_width;
     int m_height;
     HWND m_hwnd;
+
+    // Цвет фона и контура, применяемые при инициализации бэкенда
+    float m_backgroundColor[3] = {0.1f, 0.1f, 0.2f};
+    float m_contourColor[3] = {1.0f, 0.5f, 0.0f};
+    float m_contourThickness = 3.0f;
 };
 
 #endif
