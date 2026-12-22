@@ -559,7 +559,9 @@ void Core::GameLoop() {
                 AbstractRender::Instance().Present();
             } 
             else if (currentAPI == RenderAPI::OPENGL) {
-                glClearColor(0.2f, 0.3f, 0.3f, 1.0f);
+                float bgR = 0.2f, bgG = 0.3f, bgB = 0.3f;
+                AbstractRender::Instance().GetBackgroundColor(bgR, bgG, bgB);
+                glClearColor(bgR, bgG, bgB, 1.0f);
                 glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
                 
                 SecondRender::Instance().RenderBackground();

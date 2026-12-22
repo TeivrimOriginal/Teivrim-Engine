@@ -270,16 +270,19 @@ bool ModelAPI::IsModelLoaded(const std::string& name) {
 
 void RenderAPIUtils::SetContourEnabled(bool enabled) {
     SecondRender::Instance().SetContourEnabled(enabled);
+    // Keep the shared contourEnabled state in Sync between the two facade paths.
     std::cout << "[RenderAPI] SetContourEnabled: " << enabled << std::endl;
 }
 
 void RenderAPIUtils::SetContourColor(float r, float g, float b) {
     AbstractRender::Instance().SetContourColor(r, g, b);
+    SecondRender::Instance().SetContourColor(r, g, b);
     std::cout << "[RenderAPI] SetContourColor: " << r << ", " << g << ", " << b << std::endl;
 }
 
 void RenderAPIUtils::SetContourThickness(float thickness) {
     AbstractRender::Instance().SetContourThickness(thickness);
+    SecondRender::Instance().SetContourThickness(thickness);
     std::cout << "[RenderAPI] SetContourThickness: " << thickness << std::endl;
 }
 
