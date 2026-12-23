@@ -10,7 +10,7 @@
 #    hypothetical — the list referenced three files under src/Core/Render/Win32/
 #    that were never in the repository, so `cmake ..` failed before compiling
 #    anything.
-# 2. All 16 translation units pass a syntax-only compile. This catches the kind
+# 2. All 21 translation units pass a syntax-only compile. This catches the kind
 #    of error that hides for months: `RenderAPIType` was defined in both
 #    AbstractRender.h and RenderUI.h, so any file that included both failed with
 #    "multiple definition".

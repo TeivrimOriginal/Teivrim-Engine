@@ -26,6 +26,11 @@ set(SOURCES
     src/Core/Render/Parser/parser.cpp
     src/Core/Render/stb_truetype_impl.cpp
     src/Core/Render/Win32/GraphicsApiSupport/RenderUI_OpenGL.cpp
+    src/Core/Render/Vulkan/Vulkan.cpp
+    src/Core/Render/Vulkan/PostRender.cpp
+    src/Core/Render/Vulkan/SecondRender.cpp
+    src/Core/SecondComplexity/Scene/SceneManager.cpp
+    src/Core/SecondComplexity/Project/ProjectManager.cpp
 )
 
 # НЕ включаем тестовые файлы!
