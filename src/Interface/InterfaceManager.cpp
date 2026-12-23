@@ -74,7 +74,14 @@ InterfaceManager::InterfaceManager(Core* corePtr, RenderAPI api)
             std::cout << "Apply" << std::endl; 
         });
         inspector->addButton("Reset", 100, 35, 80, 24, 0.5f, 0.4f, 0.4f, []() { 
-            std::cout << "Reset" << std::endl; 
+            auto& sm = SceneManager::Instance();
+            int selId = sm.GetSelectedObjectScene();
+            if (selId != 0) {
+                sm.SetPositionScene(selId, 0.0f, 0.0f, 0.0f);
+                sm.SetRotationScene(selId, 0.0f, 0.0f, 0.0f);
+                sm.SetScaleScene(selId, 1.0f, 1.0f, 1.0f);
+                std::cout << "[Inspector] Reset transform of object " << selId << std::endl;
+            }
         });
     }
     
@@ -111,7 +118,9 @@ InterfaceManager::InterfaceManager(Core* corePtr, RenderAPI api)
             }
         });
         assetBrowser->addButton("Clear", 190, 55, 50, 20, 0.5f, 0.4f, 0.4f, []() { 
-            std::cout << "Clear" << std::endl; 
+            AssetManager::Instance().ClearAssets();
+            BufferLayer::Instance().ResetNavigation();
+            std::cout << "[AssetBrowser] Cleared" << std::endl;
         });
         assetBrowser->addLabel("> Ready", 10, 85, 12, false, 0.7f, 0.8f, 0.7f);
     }

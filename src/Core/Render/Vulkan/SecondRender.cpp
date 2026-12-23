@@ -237,10 +237,57 @@ std::vector<std::pair<glm::vec3, glm::vec3>> SecondRender::CalculateAxesLines() 
 void SecondRender::RenderInfiniteGrid() {
     if (!gridConfig.enabled || !gridConfig.infiniteGrid) return;
     if (!cameraMatrixValid) return;
+    if (vulkan) return; // Vulkan path draws the grid via Vulkan::renderGrid
+
+    auto lines = CalculateGridLines();
+    auto axes = CalculateAxesLines();
+    if (lines.empty() && axes.empty()) return;
+
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_LIGHTING);
+    glLineWidth(gridConfig.lineThickness);
+
+    glMatrixMode(GL_PROJECTION);
+    glPushMatrix();
+    glLoadMatrixf(&currentProjMat[0][0]);
+
+    glMatrixMode(GL_MODELVIEW);
+    glPushMatrix();
+    glLoadMatrixf(&currentViewMat[0][0]);
+
+    glColor3f(gridConfig.lineColor[0], gridConfig.lineColor[1], gridConfig.lineColor[2]);
+    glBegin(GL_LINES);
+    for (const auto& line : lines) {
+        glVertex3f(line.first.x, line.first.y, line.first.z);
+        glVertex3f(line.second.x, line.second.y, line.second.z);
+    }
+    glEnd();
+
+    if (gridConfig.showAxes && axes.size() >= 2) {
+        glColor3f(gridConfig.axisXColor[0], gridConfig.axisXColor[1], gridConfig.axisXColor[2]);
+        glBegin(GL_LINES);
+        glVertex3f(axes[0].first.x, axes[0].first.y, axes[0].first.z);
+        glVertex3f(axes[0].second.x, axes[0].second.y, axes[0].second.z);
+        glEnd();
+
+        glColor3f(gridConfig.axisZColor[0], gridConfig.axisZColor[1], gridConfig.axisZColor[2]);
+        glBegin(GL_LINES);
+        glVertex3f(axes[1].first.x, axes[1].first.y, axes[1].first.z);
+        glVertex3f(axes[1].second.x, axes[1].second.y, axes[1].second.z);
+        glEnd();
+    }
+
+    glMatrixMode(GL_PROJECTION);
+    glPopMatrix();
+    glMatrixMode(GL_MODELVIEW);
+    glPopMatrix();
+
+    glLineWidth(1.0f);
+    glEnable(GL_DEPTH_TEST);
 }
 
 float SecondRender::GetDynamicSpacing() {
-    float baseSpacing = 5.0f;
+    float baseSpacing = gridConfig.gridSpacing > 0.0f ? gridConfig.gridSpacing : 5.0f;
     float distance = glm::length(currentCameraPos);
     float zoomFactor = std::max(0.5f, std::min(10.0f, distance / 20.0f));
     
