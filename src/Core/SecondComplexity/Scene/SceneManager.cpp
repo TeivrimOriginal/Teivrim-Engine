@@ -4,6 +4,7 @@
 #include "SceneManager.h"
 #include "../../Render/Parser/parser.h"
 #include <nlohmann/json.hpp>
+#include <functional>
 #include <iostream>
 #include <fstream>
 #include <algorithm>
@@ -58,6 +59,19 @@ void SceneManager::DestroyObjectScene(int id) {
             m_modelParsers.erase(parserIt);
         }
         
+        // Отвязать детей удаляемого объекта, чтобы не остались висячие parentID.
+        for (auto& obj : m_objectsScene) {
+            if (obj.parentID == id) obj.parentID = 0;
+        }
+        // Убрать из списка детей родителя.
+        if (it->parentID != 0) {
+            ObjectScene* parent = GetObjectScene(it->parentID);
+            if (parent) {
+                auto& ch = parent->childrenIDs;
+                ch.erase(std::remove(ch.begin(), ch.end(), id), ch.end());
+            }
+        }
+        
         if (m_selectedObjectId == id) {
             m_selectedObjectId = 0;
         }
@@ -76,22 +90,25 @@ ObjectScene* SceneManager::GetObjectScene(int id) {
     return nullptr;
 }
 
-glm::mat4 SceneManager::GetWorldMatrixScene(int id) const {
-    for (const auto& obj : m_objectsScene) {
-        if (obj.id == id) {
-            return obj.getWorldMatrix();
-        }
+namespace {
+glm::mat4 ComputeWorldMatrix(const std::vector<ObjectScene>& objects, int id, int maxDepth) {
+    const ObjectScene* obj = nullptr;
+    for (const auto& o : objects) {
+        if (o.id == id) { obj = &o; break; }
     }
-    return glm::mat4(1.0f);
+    if (!obj) return glm::mat4(1.0f);
+    if (obj->parentID == 0 || maxDepth <= 0) return obj->getLocalMatrix();
+    return ComputeWorldMatrix(objects, obj->parentID, maxDepth - 1) * obj->getLocalMatrix();
+}
+}
+
+glm::mat4 SceneManager::GetWorldMatrixScene(int id) const {
+    return ComputeWorldMatrix(m_objectsScene, id, (int)m_objectsScene.size() + 1);
 }
 
 glm::vec3 SceneManager::GetWorldPositionScene(int id) const {
-    for (const auto& obj : m_objectsScene) {
-        if (obj.id == id) {
-            return obj.getPosition();
-        }
-    }
-    return glm::vec3(0.0f);
+    glm::mat4 world = ComputeWorldMatrix(m_objectsScene, id, (int)m_objectsScene.size() + 1);
+    return glm::vec3(world[3][0], world[3][1], world[3][2]);
 }
 
 void SceneManager::SetPositionScene(int id, float x, float y, float z) {
@@ -151,11 +168,77 @@ void SceneManager::DeselectObjectScene() {
 }
 
 void SceneManager::UpdateAllMatrices() {
+    // Иерархия: world(child) = world(parent) * local(child).
+    // Для каждого объекта поднимаемся по цепочке родителей (с защитой от
+    // циклов), затем пересчитываем world-матрицу сверху вниз.
+    std::function<glm::mat4(int, int)> compute = [&](int id, int depth) -> glm::mat4 {
+        ObjectScene* obj = GetObjectScene(id);
+        if (!obj || depth > (int)m_objectsScene.size() + 1) return glm::mat4(1.0f);
+        glm::mat4 parentWorld = glm::mat4(1.0f);
+        if (obj->parentID != 0 && GetObjectScene(obj->parentID)) {
+            parentWorld = compute(obj->parentID, depth + 1);
+        }
+        obj->updateWorldMatrix(parentWorld);
+        return obj->worldMatrix;
+    };
+    
     for (auto& obj : m_objectsScene) {
-        if (obj.isDirty) {
-            obj.updateWorldMatrix();
+        compute(obj.id, 0);
+    }
+}
+
+bool SceneManager::SetParentScene(int childId, int parentId) {
+    if (childId == parentId) return false;
+    ObjectScene* child = GetObjectScene(childId);
+    if (!child) return false;
+    
+    if (parentId != 0) {
+        if (!GetObjectScene(parentId)) return false;
+        // Запрет циклов: новый родитель не должен быть потомком child.
+        int cur = parentId;
+        int guard = 0;
+        while (cur != 0 && guard++ < (int)m_objectsScene.size() + 1) {
+            if (cur == childId) return false;
+            ObjectScene* p = GetObjectScene(cur);
+            if (!p) break;
+            cur = p->parentID;
         }
     }
+    
+    // Отвязать от прежнего родителя.
+    if (child->parentID != 0) {
+        ObjectScene* oldParent = GetObjectScene(child->parentID);
+        if (oldParent) {
+            auto& ch = oldParent->childrenIDs;
+            ch.erase(std::remove(ch.begin(), ch.end(), childId), ch.end());
+        }
+    }
+    
+    child->parentID = parentId;
+    child->isDirty = true;
+    if (parentId != 0) {
+        ObjectScene* newParent = GetObjectScene(parentId);
+        if (newParent) {
+            auto& ch = newParent->childrenIDs;
+            if (std::find(ch.begin(), ch.end(), childId) == ch.end()) ch.push_back(childId);
+            newParent->isDirty = true;
+        }
+    }
+    return true;
+}
+
+int SceneManager::GetParentScene(int id) const {
+    for (const auto& obj : m_objectsScene) {
+        if (obj.id == id) return obj.parentID;
+    }
+    return 0;
+}
+
+std::vector<int> SceneManager::GetChildrenScene(int id) const {
+    for (const auto& obj : m_objectsScene) {
+        if (obj.id == id) return obj.childrenIDs;
+    }
+    return {};
 }
 
 bool SceneManager::LoadModelToScene(int id, const std::string& path) {
@@ -206,7 +289,8 @@ bool SceneManager::SaveScene(const std::string& filename) {
         file << "      \"isVisible\": " << (obj.isVisible ? "true" : "false") << ",\n";
         file << "      \"position\": [" << obj.posX << ", " << obj.posY << ", " << obj.posZ << "],\n";
         file << "      \"scale\": [" << obj.scaleX << ", " << obj.scaleY << ", " << obj.scaleZ << "],\n";
-        file << "      \"rotation\": [" << obj.rotX << ", " << obj.rotY << ", " << obj.rotZ << "]\n";
+        file << "      \"rotation\": [" << obj.rotX << ", " << obj.rotY << ", " << obj.rotZ << "],\n";
+        file << "      \"parentID\": " << obj.parentID << "\n";
         file << "    }" << (i < m_objectsScene.size() - 1 ? "," : "") << "\n";
     }
     
@@ -270,10 +354,22 @@ bool SceneManager::LoadScene(const std::string& filename) {
                                       j["rotation"][2].get<float>()));
         }
         
+        obj.parentID = j.value("parentID", 0);
         obj.updateWorldMatrix();
         m_objectsScene.push_back(obj);
         if (obj.id >= m_nextIdScene) m_nextIdScene = obj.id + 1;
     }
+    
+    // Восстановить childrenIDs по parentID и пересчитать мировые матрицы.
+    for (auto& obj : m_objectsScene) {
+        if (obj.parentID != 0) {
+            ObjectScene* parent = GetObjectScene(obj.parentID);
+            if (parent && std::find(parent->childrenIDs.begin(), parent->childrenIDs.end(), obj.id) == parent->childrenIDs.end()) {
+                parent->childrenIDs.push_back(obj.id);
+            }
+        }
+    }
+    UpdateAllMatrices();
     
     if (m_objectsScene.empty()) {
         CreateObjectScene("Root");

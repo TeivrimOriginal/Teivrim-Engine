@@ -248,7 +248,8 @@ void ObjectUI::applyFieldValue() {
             break;
     }
     
-    selectedScene->updateWorldMatrix();
+    // Пересчитываем мировые матрицы всей сцены, чтобы учесть иерархию.
+    sm.UpdateAllMatrices();
     
     std::cout << "[ObjectUI] After change - New position: " 
               << selectedScene->getPosition().x << ", "

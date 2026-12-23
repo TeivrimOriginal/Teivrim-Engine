@@ -82,6 +82,11 @@ public:
     void DeselectObjectScene();
     int GetSelectedObjectScene() const { return m_selectedObjectId; }
     
+    // Иерархия сцены (parent/child)
+    bool SetParentScene(int childId, int parentId);
+    int GetParentScene(int id) const;
+    std::vector<int> GetChildrenScene(int id) const;
+    
     void UpdateAllMatrices();
     
     bool LoadModelToScene(int id, const std::string& path);

@@ -535,10 +535,7 @@ void Core::GameLoop() {
                 
                 for (const auto& obj : sm.GetAllObjectsScene()) {
                     if (obj.isLoaded && !obj.name.empty()) {
-                        glm::mat4 transform = glm::mat4(1.0f);
-                        transform = glm::translate(transform, glm::vec3(obj.posX, obj.posY, obj.posZ));
-                        transform = glm::scale(transform, glm::vec3(obj.scaleX, obj.scaleY, obj.scaleZ));
-                        AbstractRender::Instance().SetModelTransform(obj.name, transform);
+                        AbstractRender::Instance().SetModelTransform(obj.name, obj.worldMatrix);
                     }
                 }
                 
