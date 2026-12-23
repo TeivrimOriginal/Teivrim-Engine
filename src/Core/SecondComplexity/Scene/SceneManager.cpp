@@ -3,6 +3,7 @@
 
 #include "SceneManager.h"
 #include "../../Render/Parser/parser.h"
+#include <nlohmann/json.hpp>
 #include <iostream>
 #include <fstream>
 #include <algorithm>
@@ -224,14 +225,62 @@ bool SceneManager::LoadScene(const std::string& filename) {
         return false;
     }
     
-    m_objectsScene.clear();
+    nlohmann::json doc;
+    try {
+        file >> doc;
+    } catch (const std::exception& e) {
+        std::cerr << "[SceneManager] Failed to parse scene file: " << e.what() << std::endl;
+        return false;
+    }
+    
+    if (!doc.is_object() || !doc.contains("objects") || !doc["objects"].is_array()) {
+        std::cerr << "[SceneManager] Invalid scene file (missing 'objects'): " << filename << std::endl;
+        return false;
+    }
+    
+    for (auto& kv : m_modelParsers) delete kv.second;
     m_modelParsers.clear();
+    m_objectsScene.clear();
     m_nextIdScene = 1;
     m_selectedObjectId = 0;
     
-    CreateObjectScene("Root");
+    for (const auto& j : doc["objects"]) {
+        if (!j.is_object()) continue;
+        int id = j.value("id", 0);
+        std::string name = j.value("name", std::string("Object"));
+        
+        ObjectScene obj(id > 0 ? id : m_nextIdScene, name);
+        obj.pathOfModel = j.value("pathOfModel", std::string(""));
+        obj.isLoaded = j.value("isLoaded", false);
+        obj.isVisible = j.value("isVisible", true);
+        
+        if (j.contains("position") && j["position"].is_array() && j["position"].size() == 3) {
+            obj.setPosition(glm::vec3(j["position"][0].get<float>(),
+                                      j["position"][1].get<float>(),
+                                      j["position"][2].get<float>()));
+        }
+        if (j.contains("scale") && j["scale"].is_array() && j["scale"].size() == 3) {
+            obj.setScale(glm::vec3(j["scale"][0].get<float>(),
+                                   j["scale"][1].get<float>(),
+                                   j["scale"][2].get<float>()));
+        }
+        if (j.contains("rotation") && j["rotation"].is_array() && j["rotation"].size() == 3) {
+            obj.setRotation(glm::vec3(j["rotation"][0].get<float>(),
+                                      j["rotation"][1].get<float>(),
+                                      j["rotation"][2].get<float>()));
+        }
+        
+        obj.updateWorldMatrix();
+        m_objectsScene.push_back(obj);
+        if (obj.id >= m_nextIdScene) m_nextIdScene = obj.id + 1;
+    }
     
-    std::cout << "[SceneManager] Scene loaded from: " << filename << std::endl;
+    if (m_objectsScene.empty()) {
+        CreateObjectScene("Root");
+    }
+    
+    std::cout << "[SceneManager] Scene loaded from: " << filename
+              << " (" << m_objectsScene.size() << " objects)" << std::endl;
     file.close();
     return true;
 }

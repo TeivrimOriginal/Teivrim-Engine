@@ -463,6 +463,10 @@ void Core::GameLoop() {
     sm.SetCameraTarget(glm::vec3(0.0f, 0.0f, 0.0f));
     sm.UpdateCameraAspect((float)w / (float)h);
     
+    if (GetFileAttributesA("Config/last_scene.json") != INVALID_FILE_ATTRIBUTES) {
+        sm.LoadScene("Config/last_scene.json");
+    }
+    
     std::cout << "[Core] GameLoop started" << std::endl;
     
     while (!win32Window->shouldClose()) {
