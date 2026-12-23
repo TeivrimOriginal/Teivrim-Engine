@@ -44,7 +44,10 @@ target_link_libraries(${PROJECT_NAME}
     glfw3
     glew32
     opengl32
+    vulkan-1
     gdi32
     ws2_32
     comdlg32
+    ole32
+    uuid
 )
